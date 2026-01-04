@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zero-Trust Data Sharing Platform</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --light-bg: #f8f9fa; }
+        body { background-color: var(--light-bg); color: #333; font-family: 'Segoe UI', sans-serif; }
+        .navbar { background-color: #fff !important; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .navbar-brand { color: #333 !important; font-weight: bold; }
+        .card { border: none; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 20px; border-radius: 8px; background: #fff; }
+        .card-header { background: #fff; border-bottom: 1px solid #eee; font-weight: 600; color: #555; }
+        
+        .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+        .status-online { background-color: #d4edda; color: #155724; }
+        .status-offline { background-color: #f8d7da; color: #721c24; }
+
+        .console-box { background: #f1f3f5; border-radius: 6px; padding: 15px; height: 350px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 0.85rem; border: 1px solid #e9ecef; }
+        .log-entry { margin-bottom: 4px; border-bottom: 1px solid #e9ecef; padding-bottom: 2px; }
+        .log-time { color: #888; margin-right: 8px; font-size: 0.8rem; }
+        .log-success { color: var(--success); }
+        .log-error { color: var(--danger); }
+        .log-crypto { color: #6f42c1; font-weight: bold; }
+
+        .chain-block { display: inline-block; background: #e9ecef; padding: 8px 12px; border-radius: 4px; margin-right: 8px; border: 1px solid #dee2e6; min-width: 100px; text-align: center; }
+        .block-hash { font-size: 0.7rem; color: #666; display: block; margin-top: 4px; }
+        
+        .btn-action { width: 100%; margin-bottom: 10px; font-weight: 500; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg mb-4">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="#"><i class="fas fa-shield-alt text-primary"></i> ZT-CDDS Platform</a>
+        <div class="d-flex gap-3 small">
+            <div class="d-flex align-items-center"><span id="s-a" class="status-badge status-offline me-2">OFF</span> DOMAIN A</div>
+            <div class="d-flex align-items-center"><span id="s-sc" class="status-badge status-offline me-2">OFF</span> CONTRACT</div>
+            <div class="d-flex align-items-center"><span id="s-b" class="status-badge status-offline me-2">OFF</span> DOMAIN B</div>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-4">
+            
+            <div class="card">
+                <div class="card-header text-primary"><i class="fas fa-network-wired"></i> 1. Network Setup</div>
+                <div class="card-body">
+                    <p class="text-muted small mb-2">Upload a file to Domain B Cloud.</p>
+                    <div class="input-group mb-3">
+                        <input type="file" class="form-control" id="fileInput">
+                        <button class="btn btn-secondary" onclick="uploadFile()"><i class="fas fa-upload"></i></button>
+                    </div>
+                    <button class="btn btn-outline-primary btn-action" onclick="doAction('deposit')">Initialize Trust (Stake Coins)</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header text-primary"><i class="fas fa-file-contract"></i> 2. Access Control</div>
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-2 small">
+                        <span>Current Policy:</span>
+                        <code class="text-dark bg-light px-2 rounded">PERMIT_MAP_DOWNLOAD</code>
+                    </div>
+                    <button class="btn btn-primary btn-action" onclick="doAction('register')">Mine Policy Block</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header text-success"><i class="fas fa-download"></i> 3. Secure Retrieval</div>
+                <div class="card-body">
+                    <button class="btn btn-success btn-action" onclick="doAction('request', false)">
+                        <i class="fas fa-check-circle"></i> Honest Request
+                    </button>
+                    <button class="btn btn-danger btn-action" onclick="doAction('request', true)">
+                        <i class="fas fa-exclamation-triangle"></i> Simulate Attack
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="col-md-8">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between">
+                    <span><i class="fas fa-list"></i> System Activity Log</span>
+                    <span id="activity-status" class="badge bg-secondary">IDLE</span>
+                </div>
+                <div class="console-box" id="logs">
+                    <div class="text-muted small text-center mt-5">Waiting for connection...</div>
+                </div>
+                
+                <div class="card-footer bg-light" id="file-area" style="display:none;">
+                    <div class="d-flex align-items-center p-2">
+                        <i class="fas fa-file-alt fa-2x text-primary me-3"></i>
+                        <div>
+                            <div id="dl-name" class="fw-bold text-dark">filename.ext</div>
+                            <small class="text-success"><i class="fas fa-shield-alt"></i> Verified by PCE Proof</small>
+                        </div>
+                        <a id="dl-link" href="#" class="btn btn-sm btn-primary ms-auto px-4">Download File</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <span><i class="fas fa-link"></i> Domain B Ledger</span>
+                    <span class="float-end badge bg-info text-dark">Height: <span id="chain-height">0</span></span>
+                </div>
+                <div class="card-body">
+                    <div id="chain-viz" style="overflow-x: auto; white-space: nowrap;">
+                        <div class="chain-block">Genesis<span class="block-hash">0000...</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function log(msg, type='text-dark') {
+        const box = document.getElementById('logs');
+        if(box.innerText.includes("Waiting")) box.innerHTML = ""; // Clear initial
+        
+        let cls = type;
+        if(type=='success') cls = 'log-success';
+        if(type=='error') cls = 'log-error';
+        if(type=='crypto') cls = 'log-crypto';
+
+        const time = new Date().toLocaleTimeString();
+        box.innerHTML += `<div class="log-entry"><span class="log-time">${time}</span> <span class="${cls}">${msg}</span></div>`;
+        box.scrollTop = box.scrollHeight;
+    }
+
+    // POLL STATUS
+    setInterval(() => {
+        fetch('/api/status').then(r=>r.json()).then(d => {
+            const set = (id, s) => {
+                const el = document.getElementById(id);
+                el.innerText = s == 'Online' ? 'ON' : 'OFF';
+                el.className = `status-badge ${s=='Online'?'status-online':'status-offline'} me-2`;
+            };
+            set('s-a', d.a);
+            set('s-b', d.b);
+            set('s-sc', d.sc);
+            document.getElementById('chain-height').innerText = d.chain_height;
+        });
+    }, 2000);
+
+    async function uploadFile() {
+        const f = document.getElementById('fileInput').files[0];
+        if(!f) return alert("Please select a file first.");
+        
+        const fd = new FormData();
+        fd.append('file', f);
+        
+        log(`Uploading ${f.name}...`, 'text-primary');
+        const res = await fetch('/api/upload', {method:'POST', body:fd});
+        const d = await res.json();
+        log(d.msg, d.status);
+    }
+
+    async function doAction(act, mal=false) {
+        document.getElementById('activity-status').innerText = "PROCESSING...";
+        document.getElementById('activity-status').className = "badge bg-warning text-dark";
+        
+        if(act=='request') log("Verifying Identity via Elliptic Curve (PCE)...", "log-crypto");
+
+        const res = await fetch('/api/actions', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({action: act, malicious: mal})
+        });
+        const d = await res.json();
+        
+        document.getElementById('activity-status').innerText = "IDLE";
+        document.getElementById('activity-status').className = "badge bg-secondary";
+
+        if(d.status === 'success') {
+            log(d.msg, 'success');
+            
+            if (act == 'register') {
+                const viz = document.getElementById('chain-viz');
+                viz.innerHTML += `<div class="chain-block">Block<span class="block-hash">New Mined</span></div>`;
+            }
+
+            if(d.file_data) {
+                log(`Proof Received: ${d.pce_proof}`, 'crypto');
+                log("Data Stream Ready. Preparing Download...", 'text-primary');
+                
+                // Show File
+                document.getElementById('file-area').style.display = 'block';
+                document.getElementById('dl-name').innerText = d.filename;
+                
+                // Base64 to Blob
+                const byteCharacters = atob(d.file_data);
+                const byteNumbers = new Array(byteCharacters.length);
+                for (let i = 0; i < byteCharacters.length; i++) {
+                    byteNumbers[i] = byteCharacters.charCodeAt(i);
+                }
+                const byteArray = new Uint8Array(byteNumbers);
+                const blob = new Blob([byteArray], {type: "application/octet-stream"});
+                
+                const url = URL.createObjectURL(blob);
+                document.getElementById('dl-link').href = url;
+                document.getElementById('dl-link').download = d.filename;
+            }
+        } else if (d.status === 'dispute') {
+            log(`⚠️ SMART CONTRACT TRIGGERED`, 'error');
+            log(`VERDICT: ${d.verdict.verdict}`, 'error');
+            log(`PENALTY: ${d.verdict.slashed_amount} Coins Slashed`, 'error');
+        } else {
+            log(d.msg, 'error');
+        }
+    }
+</script>
+</body>
+</html>
